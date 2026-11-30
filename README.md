@@ -111,7 +111,7 @@ cd Rotasphere
 
 ## License
 
-[Add a license, or state "All rights reserved by the Rotaract Club of the University of Ruhuna"]
+"© 2026 Rotaract Club of University of Ruhuna. All rights reserved. No part of this publication may be reproduced without prior written permission"
 
 ---
 
