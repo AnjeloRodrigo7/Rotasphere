@@ -72,7 +72,7 @@ cd Rotasphere
 ## Project Structure
 
 ```
-[repository-name]/
+RotaSphere/
 ├── assets/
 ├── frontend/
 ├── backend/
