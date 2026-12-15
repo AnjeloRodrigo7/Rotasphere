@@ -1,0 +1,346 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(role) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.roles is list
+        && role in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.roles;
+    }
+
+    function canEditContent() {
+      return hasRole('owner') || hasRole('contentEditor');
+    }
+
+    function canManageSubmissions() {
+      return hasRole('owner') || hasRole('submissionManager');
+    }
+
+    function validIdentity(data) {
+      return data.id is string
+        && data.id.size() > 0
+        && data.id.size() <= 80
+        && data.slug is string
+        && data.slug.matches('^[a-z0-9-]+$')
+        && data.slug.size() <= 120;
+    }
+
+    function validOptionalString(data, field, maxLength) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLength);
+    }
+
+    function validOptionalList(data, field, maxItems) {
+      return !(field in data)
+        || (data[field] is list && data[field].size() <= maxItems);
+    }
+
+    function validAssetPath(data, field) {
+      return !(field in data)
+        || data[field] == ''
+        || data[field].matches('^/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*$');
+    }
+
+    function validWebUrl(data, field) {
+      return !(field in data)
+        || data[field] == ''
+        || data[field].matches('^https?://[^ ]+$');
+    }
+
+    function validProject(data) {
+      return data.keys().hasOnly([
+          'id', 'slug', 'title', 'avenue', 'relatedAvenues', 'status', 'featured',
+          'coverImage', 'imageAlt', 'summary', 'description', 'objectives',
+          'activities', 'outcomes', 'expectedOutcomes', 'startDate', 'endDate',
+          'dateLabel', 'timeline', 'location', 'gallery', 'documents', 'team',
+          'partners', 'monogram', 'source', 'sourceNote', 'published',
+          'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id', 'slug', 'title', 'avenue', 'status', 'summary', 'description',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && validIdentity(data)
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 120
+        && data.avenue is string
+        && data.avenue.size() <= 80
+        && data.status in ['ongoing', 'completed', 'upcoming']
+        && data.summary is string
+        && data.summary.size() <= 500
+        && data.description is string
+        && data.description.size() <= 12000
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && validOptionalString(data, 'coverImage', 500)
+        && validAssetPath(data, 'coverImage')
+        && validOptionalString(data, 'imageAlt', 500)
+        && validOptionalString(data, 'dateLabel', 120)
+        && validOptionalString(data, 'timeline', 200)
+        && validOptionalString(data, 'location', 300)
+        && validOptionalString(data, 'monogram', 12)
+        && validOptionalString(data, 'source', 500)
+        && validOptionalString(data, 'sourceNote', 2000)
+        && validOptionalList(data, 'relatedAvenues', 20)
+        && validOptionalList(data, 'objectives', 30)
+        && validOptionalList(data, 'activities', 30)
+        && validOptionalList(data, 'outcomes', 30)
+        && validOptionalList(data, 'expectedOutcomes', 30)
+        && validOptionalList(data, 'gallery', 80)
+        && validOptionalList(data, 'documents', 30)
+        && validOptionalList(data, 'team', 50)
+        && validOptionalList(data, 'partners', 30)
+        && (!('featured' in data) || data.featured is bool)
+        && (!('displayOrder' in data) || data.displayOrder is int);
+    }
+
+    function validBoardMember(data) {
+      return data.keys().hasOnly([
+          'id', 'name', 'role', 'photo', 'term', 'bio', 'avenue',
+          'displayOrder', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id', 'name', 'role', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() > 0
+        && data.id.size() <= 80
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 120
+        && data.role is string
+        && data.role.size() > 0
+        && data.role.size() <= 120
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && validOptionalString(data, 'photo', 500)
+        && validAssetPath(data, 'photo')
+        && validOptionalString(data, 'term', 120)
+        && validOptionalString(data, 'bio', 3000)
+        && validOptionalString(data, 'avenue', 80)
+        && (!('displayOrder' in data) || data.displayOrder is int);
+    }
+
+    function validNews(data) {
+      return data.keys().hasOnly([
+          'id', 'slug', 'title', 'publicationDate', 'category', 'summary',
+          'content', 'coverImage', 'imageAlt', 'photos', 'relatedProject',
+          'featured', 'published', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id', 'slug', 'title', 'summary', 'content', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && validIdentity(data)
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 180
+        && data.summary is string
+        && data.summary.size() <= 1000
+        && (data.content is string || (data.content is list && data.content.size() <= 40))
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && validOptionalString(data, 'publicationDate', 80)
+        && validOptionalString(data, 'category', 100)
+        && validOptionalString(data, 'coverImage', 500)
+        && validAssetPath(data, 'coverImage')
+        && validOptionalString(data, 'imageAlt', 500)
+        && validOptionalString(data, 'relatedProject', 120)
+        && validOptionalList(data, 'photos', 40)
+        && (!('featured' in data) || data.featured is bool)
+        && (!('displayOrder' in data) || data.displayOrder is int);
+    }
+
+    function validEvent(data) {
+      return data.keys().hasOnly([
+          'id', 'slug', 'title', 'summary', 'description', 'startDate',
+          'endDate', 'location', 'registrationUrl', 'coverImage', 'imageAlt',
+          'status', 'published', 'displayOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id', 'slug', 'title', 'summary', 'description', 'startDate',
+          'location', 'status', 'published', 'createdAt', 'updatedAt'
+        ])
+        && validIdentity(data)
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 180
+        && data.summary is string
+        && data.summary.size() <= 1000
+        && data.description is string
+        && data.description.size() <= 10000
+        && data.startDate is string
+        && data.startDate.size() <= 80
+        && data.location is string
+        && data.location.size() <= 300
+        && data.status in ['upcoming', 'completed', 'cancelled']
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && validOptionalString(data, 'endDate', 80)
+        && validOptionalString(data, 'registrationUrl', 1000)
+        && validWebUrl(data, 'registrationUrl')
+        && validOptionalString(data, 'coverImage', 500)
+        && validAssetPath(data, 'coverImage')
+        && validOptionalString(data, 'imageAlt', 500)
+        && (!('displayOrder' in data) || data.displayOrder is int);
+    }
+
+    function validSubmissionStatus(data) {
+      return data.status in ['new', 'in-progress', 'responded'];
+    }
+
+    function validContactSubmission(data) {
+      return data.keys().hasOnly([
+          'name', 'email', 'phone', 'subject', 'message', 'consent',
+          'createdAt', 'status'
+        ])
+        && data.keys().hasAll([
+          'name', 'email', 'subject', 'message', 'consent', 'createdAt', 'status'
+        ])
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 100
+        && data.email is string
+        && data.email.size() <= 254
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.subject is string
+        && data.subject.size() >= 3
+        && data.subject.size() <= 160
+        && data.message is string
+        && data.message.size() >= 15
+        && data.message.size() <= 5000
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.consent == true
+        && data.createdAt == request.time
+        && data.status == 'new';
+    }
+
+    function validMembershipApplication(data) {
+      return data.keys().hasOnly([
+          'name', 'email', 'phone', 'faculty', 'programme', 'academicYear',
+          'avenue', 'motivation', 'consent', 'createdAt', 'status'
+        ])
+        && data.keys().hasAll([
+          'name', 'email', 'faculty', 'programme', 'academicYear', 'avenue',
+          'motivation', 'consent', 'createdAt', 'status'
+        ])
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 100
+        && data.email is string
+        && data.email.size() <= 254
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.faculty is string
+        && data.faculty.size() >= 2
+        && data.faculty.size() <= 120
+        && data.programme is string
+        && data.programme.size() <= 160
+        && data.academicYear is string
+        && data.academicYear.size() <= 40
+        && data.avenue is string
+        && data.avenue.size() <= 80
+        && data.motivation is string
+        && data.motivation.size() >= 20
+        && data.motivation.size() <= 3000
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.consent == true
+        && data.createdAt == request.time
+        && data.status == 'new';
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if canEditContent() || resource.data.published == true;
+      allow create: if canEditContent()
+        && request.resource.data.slug == projectId
+        && validProject(request.resource.data);
+      allow update: if canEditContent()
+        && request.resource.data.slug == projectId
+        && validProject(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if hasRole('owner');
+    }
+
+    match /boardMembers/{memberId} {
+      allow get, list: if canEditContent() || resource.data.published == true;
+      allow create: if canEditContent()
+        && request.resource.data.id == memberId
+        && validBoardMember(request.resource.data);
+      allow update: if canEditContent()
+        && request.resource.data.id == memberId
+        && validBoardMember(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if hasRole('owner');
+    }
+
+    match /news/{newsId} {
+      allow get, list: if canEditContent() || resource.data.published == true;
+      allow create: if canEditContent()
+        && request.resource.data.slug == newsId
+        && validNews(request.resource.data);
+      allow update: if canEditContent()
+        && request.resource.data.slug == newsId
+        && validNews(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if hasRole('owner');
+    }
+
+    match /events/{eventId} {
+      allow get, list: if canEditContent() || resource.data.published == true;
+      allow create: if canEditContent()
+        && request.resource.data.slug == eventId
+        && validEvent(request.resource.data);
+      allow update: if canEditContent()
+        && request.resource.data.slug == eventId
+        && validEvent(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if hasRole('owner');
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || hasRole('owner'));
+      allow list: if hasRole('owner');
+      allow create, update, delete: if false;
+    }
+
+    match /contactSubmissions/{submissionId} {
+      allow get, list: if canManageSubmissions();
+      // Public intake stays disabled until App Check and the privacy notice are ready.
+      allow create: if false;
+      allow update: if canManageSubmissions()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && validSubmissionStatus(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if canManageSubmissions();
+    }
+
+    match /membershipApplications/{applicationId} {
+      allow get, list: if canManageSubmissions();
+      // Public intake stays disabled until App Check and the privacy notice are ready.
+      allow create: if false;
+      allow update: if canManageSubmissions()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && validSubmissionStatus(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if canManageSubmissions();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
